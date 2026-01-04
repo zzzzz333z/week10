@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Week 10｜HCI 轉譯模擬器：把概念說給誰聽？</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:rgba(255,255,255,0.08);
+      --border:rgba(255,255,255,0.16);
+      --text:#e5e7eb;
+      --muted:rgba(229,231,235,0.72);
+      --shadow:rgba(0,0,0,0.36);
+      --radius:18px;
+      --focus:rgba(59,130,246,0.35);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100svh;
+      font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+      color:var(--text);
+      background:
+        radial-gradient(1100px 900px at 18% 15%, rgba(59,130,246,0.14), transparent 60%),
+        radial-gradient(1000px 850px at 80% 76%, rgba(245,158,11,0.12), transparent 60%),
+        radial-gradient(900px 700px at 55% 35%, rgba(34,197,94,0.10), transparent 60%),
+        var(--bg);
+      display:grid;
+      place-items:center;
+      padding:16px;
+    }
+    .app{width:min(1120px,100%);display:grid;gap:14px}
+    .header{
+      padding:16px;
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      box-shadow:0 18px 44px var(--shadow);
+      backdrop-filter:blur(10px);
+      display:grid;
+      gap:8px;
+    }
+    h1{margin:0;font-size:clamp(18px,2.8vw,26px);font-weight:900;line-height:1.2}
+    .sub{margin:0;color:var(--muted);font-size:13.5px;line-height:1.7}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    @media (max-width: 980px){ .grid{grid-template-columns:1fr} }
+
+    .card{
+      padding:14px;
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      box-shadow:0 18px 44px var(--shadow);
+      backdrop-filter:blur(10px);
+    }
+    .panel{
+      padding:12px;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(0,0,0,0.14);
+      display:grid;
+      gap:12px;
+    }
+    .sectionTitle{margin:0;font-size:14px;font-weight:950;letter-spacing:0.2px}
+    .hint{margin:0;color:var(--muted);font-size:13px;line-height:1.65}
+
+    select, textarea, input[type="text"]{
+      width:100%;
+      background:rgba(255,255,255,0.06);
+      color:var(--text);
+      border:1px solid rgba(255,255,255,0.14);
+      border-radius:12px;
+      padding:10px;
+      font-weight:800;
+      outline:none;
+    }
+    select:focus, textarea:focus, input[type="text"]:focus{
+      border-color:rgba(59,130,246,0.40);
+      box-shadow:0 0 0 4px var(--focus);
+    }
+    textarea{min-height:92px;resize:vertical;line-height:1.6;font-weight:750}
+
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .btn{
+      border:1px solid rgba(255,255,255,0.16);
+      background:rgba(255,255,255,0.08);
+      color:var(--text);
+      border-radius:12px;
+      padding:10px 12px;
+      font-weight:950;
+      cursor:pointer;
+      transition:transform 120ms ease, background 120ms ease, border-color 120ms ease;
+      white-space:nowrap;
+    }
+    .btn:hover{transform:translateY(-1px);background:rgba(255,255,255,0.10);border-color:rgba(255,255,255,0.26)}
+    .btn.primary{background:rgba(59,130,246,0.18);border-color:rgba(59,130,246,0.34)}
+    .btn.ghost{background:rgba(0,0,0,0.16);}
+    .pill{
+      display:inline-flex;gap:8px;align-items:center;
+      border:1px solid rgba(255,255,255,0.14);
+      border-radius:999px;
+      padding:6px 10px;
+      background:rgba(0,0,0,0.12);
+      color:var(--muted);
+      font-size:12px;
+      font-weight:900;
+      white-space:nowrap;
+    }
+
+    .out{
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(0,0,0,0.14);
+      padding:12px;
+      display:grid;
+      gap:10px;
+    }
+    .block{
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(255,255,255,0.06);
+      padding:10px;
+      display:grid;
+      gap:8px;
+    }
+    .blockTitle{
+      display:flex;justify-content:space-between;gap:10px;align-items:center;
+      font-weight:950;font-size:13px;
+    }
+    .text{
+      color:rgba(229,231,235,0.86);
+      line-height:1.75;
+      font-size:13.5px;
+      white-space:pre-wrap;
+    }
+    .meta{
+      display:flex;gap:8px;flex-wrap:wrap;align-items:center;
+      margin-top:2px;
+    }
+    .tag{
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,0.14);
+      padding:4px 8px;
+      background:rgba(0,0,0,0.12);
+      color:var(--muted);
+      font-size:12px;
+      font-weight:850;
+      white-space:nowrap;
+    }
+    .criteria{
+      display:grid;
+      gap:8px;
+    }
+    .checkline{
+      display:flex;gap:10px;align-items:flex-start;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,0.12);
+      background:rgba(0,0,0,0.12);
+      padding:10px;
+    }
+    .checkline input{ margin-top:3px; }
+    .small{margin:0;color:var(--muted);font-size:12.5px;line-height:1.6}
+    .toast{
+      position:fixed;
+      left:50%;
+      bottom:16px;
+      transform:translateX(-50%);
+      padding:10px 12px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,0.16);
+      background:rgba(0,0,0,0.40);
+      color:var(--text);
+      font-size:12.5px;
+      opacity:0;
+      pointer-events:none;
+      transition:opacity 180ms ease, transform 180ms ease;
+      backdrop-filter:blur(10px);
+      max-width:min(820px, 92vw);
+      text-align:center;
+    }
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+    .mono{
+      font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size:12.5px;
+      color:rgba(229,231,235,0.86);
+      line-height:1.6;
+      white-space:pre-wrap;
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app" aria-label="Week 10 HCI Translation Simulator">
+    <section class="header">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h1>Week 10｜HCI 轉譯模擬器：把概念說給誰聽？</h1>
+          <p class="sub">
+            這個互動工具讓你把同一個 HCI 概念，翻譯成不同受眾聽得懂的版本。你會發現：表達本身也是設計，
+            而「使用者中心」在這週變成了「以觀眾為本」。
+          </p>
+        </div>
+        <span class="pill">Audience-centered Communication</span>
+      </div>
+      <p class="sub">
+        操作方式：選受眾、選概念、選語氣，按「生成說法」。你也可以輸入自己的例子，讓內容更貼近你的作品。
+      </p>
+    </section>
+
+    <section class="grid">
+      <!-- Controls -->
+      <section class="card">
+        <div class="panel">
+          <p class="sectionTitle">Step 1｜選擇受眾（你的使用者）</p>
+          <select id="audience">
+            <option value="hs">高中生：好奇但沒學過設計</option>
+            <option value="elder">長輩：生活經驗多，怕被術語嚇到</option>
+            <option value="office">非設計背景上班族：在意效率與少出錯</option>
+            <option value="freshman">大一新生：剛接觸 HCI，想被帶進門</option>
+          </select>
+
+          <p class="sectionTitle">Step 2｜選擇要轉譯的 HCI 概念</p>
+          <select id="concept">
+            <option value="affordance">Affordance（可供性）</option>
+            <option value="feedback">Feedback（回饋）</option>
+            <option value="mapping">Mapping（對應）</option>
+            <option value="constraint">Constraints（限制）</option>
+            <option value="dark">上癮／操縱設計（變動獎賞、FOMO）</option>
+            <option value="ucd">使用者中心思維（以人為本）</option>
+          </select>
+
+          <p class="sectionTitle">Step 3｜選擇你要用的「科普角色」</p>
+          <select id="voice">
+            <option value="teacher">老師：清楚、循序、像在帶你理解</option>
+            <option value="friend">朋友：自然、口語、像在聊天</option>
+            <option value="youtuber">YouTuber：抓人、節奏快、會用比喻</option>
+            <option value="pm">PM：結論導向、直接講價值與影響</option>
+          </select>
+
+          <p class="sectionTitle">Step 4｜（可選）輸入你的例子，讓內容更像你的作品</p>
+          <textarea id="example" placeholder="例如：刷卡機感應區不清楚，常常要試很多次；或：情緒販賣機讓人停不下來。"></textarea>
+
+          <div class="row">
+            <button class="btn primary" id="gen" type="button">生成說法</button>
+            <button class="btn" id="regen" type="button">換一種說法</button>
+            <button class="btn ghost" id="copyAll" type="button">複製全部</button>
+            <button class="btn ghost" id="reset" type="button">重置</button>
+          </div>
+
+          <div class="out">
+            <p class="sectionTitle">檢核：你的科普內容有「以觀眾為本」嗎？</p>
+            <div class="criteria">
+              <label class="checkline">
+                <input type="checkbox" id="c1" />
+                <div>
+                  <div style="font-weight:950">不用術語也聽得懂</div>
+                  <p class="small">如果必須用術語，也有用一句話翻譯。</p>
+                </div>
+              </label>
+              <label class="checkline">
+                <input type="checkbox" id="c2" />
+                <div>
+                  <div style="font-weight:950">有生活例子或具體場景</div>
+                  <p class="small">抽象概念要落地，觀眾才會相信你。</p>
+                </div>
+              </label>
+              <label class="checkline">
+                <input type="checkbox" id="c3" />
+                <div>
+                  <div style="font-weight:950">有一句話的重點結論</div>
+                  <p class="small">讓觀眾在 10 秒內知道你要說什麼。</p>
+                </div>
+              </label>
+              <label class="checkline">
+                <input type="checkbox" id="c4" />
+                <div>
+                  <div style="font-weight:950">有下一步：觀眾知道可以怎麼用</div>
+                  <p class="small">科普不是炫耀懂，而是讓人能帶走一個方法。</p>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Output -->
+      <aside class="card">
+        <div class="panel">
+          <div class="row" style="justify-content:space-between">
+            <p class="sectionTitle">輸出｜同一概念的不同說法</p>
+            <div class="meta">
+              <span class="tag" id="tagAudience">Audience</span>
+              <span class="tag" id="tagConcept">Concept</span>
+              <span class="tag" id="tagVoice">Voice</span>
+            </div>
+          </div>
+
+          <div class="block">
+            <div class="blockTitle">
+              <span>版本 A｜一句話結論</span>
+              <button class="btn ghost" id="copyA" type="button">複製</button>
+            </div>
+            <div class="text" id="a1">尚未生成。</div>
+          </div>
+
+          <div class="block">
+            <div class="blockTitle">
+              <span>版本 B｜30 秒講法（含例子）</span>
+              <button class="btn ghost" id="copyB" type="button">複製</button>
+            </div>
+            <div class="text" id="a2">尚未生成。</div>
+          </div>
+
+          <div class="block">
+            <div class="blockTitle">
+              <span>版本 C｜觀眾可以帶走的做法</span>
+              <button class="btn ghost" id="copyC" type="button">複製</button>
+            </div>
+            <div class="text" id="a3">尚未生成。</div>
+          </div>
+
+          <div class="block">
+            <div class="blockTitle">
+              <span>給 AI 的提示詞草稿（可貼到 ChatGPT / Gemini）</span>
+              <button class="btn ghost" id="copyPrompt" type="button">複製</button>
+            </div>
+            <div class="mono" id="promptBox">尚未生成。</div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const ui = {
+      audience: $("audience"),
+      concept: $("concept"),
+      voice: $("voice"),
+      example: $("example"),
+      gen: $("gen"),
+      regen: $("regen"),
+      copyAll: $("copyAll"),
+      reset: $("reset"),
+
+      tagAudience: $("tagAudience"),
+      tagConcept: $("tagConcept"),
+      tagVoice: $("tagVoice"),
+
+      a1: $("a1"),
+      a2: $("a2"),
+      a3: $("a3"),
+      promptBox: $("promptBox"),
+
+      copyA: $("copyA"),
+      copyB: $("copyB"),
+      copyC: $("copyC"),
+      copyPrompt: $("copyPrompt"),
+      toast: $("toast"),
+    };
+
+    function showToast(text){
+      ui.toast.textContent = text;
+      ui.toast.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => ui.toast.classList.remove("show"), 1400);
+    }
+
+    function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+    function safeText(s){ return String(s || "").replace(/\s+/g, " ").trim(); }
+
+    const labels = {
+      audience: {
+        hs: "高中生",
+        elder: "長輩",
+        office: "非設計背景上班族",
+        freshman: "大一新生"
+      },
+      concept: {
+        affordance: "Affordance（可供性）",
+        feedback: "Feedback（回饋）",
+        mapping: "Mapping（對應）",
+        constraint: "Constraints（限制）",
+        dark: "上癮／操縱設計",
+        ucd: "使用者中心思維"
+      },
+      voice: {
+        teacher: "老師",
+        friend: "朋友",
+        youtuber: "YouTuber",
+        pm: "PM"
+      }
+    };
+
+    const conceptBank = {
+      affordance: {
+        core: "讓人一看就知道可以怎麼用，減少猜測成本。",
+        metaphors: ["像門把會暗示你用拉的", "像按鈕會長得像可以按", "像插槽會暗示方向"],
+        pitfalls: ["方向不明確", "感應區不清楚", "介面看起來像裝飾不是操作"],
+        action: "做設計時問自己：第一次使用的人，不看說明能不能做對？"
+      },
+      feedback: {
+        core: "讓人知道剛剛做的事有沒有成功，並且下一步是什麼。",
+        metaphors: ["像你刷卡後要看到成功或失敗", "像電梯按鈕會亮", "像送出後要有確認訊息"],
+        pitfalls: ["訊息模糊", "沒有即時反應", "錯誤只說失敗但不說怎麼辦"],
+        action: "把回饋分三層：立即（有反應）→結果（成功/失敗）→建議（下一步怎麼做）。"
+      },
+      mapping: {
+        core: "操作和結果的對應要直覺，手怎麼動，結果就怎麼發生。",
+        metaphors: ["像音量往右是變大", "像旋鈕轉越多效果越強", "像地圖拖動就是移動畫面"],
+        pitfalls: ["控制在左但結果在右", "選項順序不符合習慣", "功能名稱和結果不一致"],
+        action: "把控制和結果放在一起，並用自然順序排列（上到下、左到右、先後關係）。"
+      },
+      constraint: {
+        core: "用設計限制錯誤，讓人不容易做錯，而不是做錯才罵他。",
+        metaphors: ["像 USB-C 不用猜正反", "像只能刷一次避免重複扣款", "像輸入格式自動限制"],
+        pitfalls: ["太多自由導致錯誤", "錯誤成本太高", "把責任丟給使用者小心點"],
+        action: "先列出最常見的錯誤，然後設計一個機制讓這個錯誤變得很難發生。"
+      },
+      dark: {
+        core: "用心理機制提升黏著，但可能把人變成被操縱的對象。",
+        metaphors: ["像下拉刷新很像拉霸", "像紅點讓人焦慮", "像無限捲動沒有結束點"],
+        pitfalls: ["停不下來", "FOMO 焦慮", "用戶失去自控感"],
+        action: "設計前先問：我是在幫他更好，還是在用他的大腦漏洞賺時間？"
+      },
+      ucd: {
+        core: "先理解人的需求與限制，再決定功能與介面長什麼樣子。",
+        metaphors: ["像做衣服要先量尺寸", "像導覽要先知道目的地", "像教學要先知道對方程度"],
+        pitfalls: ["為了炫技做功能", "只站在設計者視角", "忽略情境（忙、累、急、看不懂）"],
+        action: "把使用者變成一句話：他是誰、在什麼情境、最怕什麼、最需要什麼。"
+      }
+    };
+
+    const audienceTone = {
+      hs: {
+        words: ["簡單", "直接", "像生活題"],
+        opener: ["你一定遇過這種情況：", "想像一下：", "你有沒有發現："]
+      },
+      elder: {
+        words: ["不要術語", "慢一點", "用比喻"],
+        opener: ["我用很生活的方式說：", "把它想成：", "我們日常最在意的是："]
+      },
+      office: {
+        words: ["效率", "少出錯", "可執行"],
+        opener: ["在工作場景，最重要的是：", "這可以直接降低錯誤率：", "把它當成流程品質："]
+      },
+      freshman: {
+        words: ["帶入門", "建立心智模型", "一步一步"],
+        opener: ["如果你剛學 HCI，可以先記住：", "這個概念其實在說：", "先抓一句話重點："]
+      }
+    };
+
+    const voiceStyle = {
+      teacher: {
+        format: (s) => s,
+        emphasis: ["重點是", "所以", "因此", "你可以用這個檢查"]
+      },
+      friend: {
+        format: (s) => s,
+        emphasis: ["其實就是", "你就想成", "講白一點", "最怕的是"]
+      },
+      youtuber: {
+        format: (s) => s,
+        emphasis: ["關鍵來了", "你仔細想", "這真的很常見", "一秒懂"]
+      },
+      pm: {
+        format: (s) => s,
+        emphasis: ["價值是", "影響是", "指標會變好", "風險是"]
+      }
+    };
+
+    function buildTexts(){
+      const audKey = ui.audience.value;
+      const conKey = ui.concept.value;
+      const voiKey = ui.voice.value;
+
+      const aud = labels.audience[audKey];
+      const con = labels.concept[conKey];
+      const voi = labels.voice[voiKey];
+
+      ui.tagAudience.textContent = "受眾：" + aud;
+      ui.tagConcept.textContent = "概念：" + con;
+      ui.tagVoice.textContent = "角色：" + voi;
+
+      const bank = conceptBank[conKey];
+      const ex = safeText(ui.example.value);
+
+      const op = pick(audienceTone[audKey].opener);
+      const em = pick(voiceStyle[voiKey].emphasis);
+      const meta = pick(bank.metaphors);
+      const pit = pick(bank.pitfalls);
+
+      const exampleLine = ex ? `例子：${ex}` : `例子：${meta}。`;
+
+      const oneLiners = [
+        `${bank.core}`,
+        `${em}：${bank.core}`,
+        `${op}${bank.core}`
+      ];
+
+      const a1 = pick(oneLiners);
+
+      const a2Parts = [];
+      a2Parts.push(`${op}${bank.core}`);
+      a2Parts.push(exampleLine);
+      a2Parts.push(`如果設計不好，常見狀況就是「${pit}」，使用者會開始猜，猜錯就焦慮。`);
+      if (conKey === "dark"){
+        a2Parts.push("但要注意：提升黏著不代表提升幸福，這之間有倫理邊界。");
+      }
+      a2Parts.push(`所以你可以用一句檢查：${bank.action}`);
+
+      const a2 = a2Parts.join("\n");
+
+      const a3Steps = [];
+      if (conKey === "feedback"){
+        a3Steps.push("做法：把回饋寫成三句話（立即反應 / 成功或失敗 / 下一步怎麼做）。");
+        a3Steps.push("檢查：使用者失敗時，訊息有沒有給可行的解法，而不是只說錯誤？");
+      } else if (conKey === "affordance"){
+        a3Steps.push("做法：把「對的人會怎麼用」做得更明顯（形狀、位置、提示）。");
+        a3Steps.push("檢查：第一次用的人不看說明，能不能一次成功？");
+      } else if (conKey === "mapping"){
+        a3Steps.push("做法：把控制和結果靠近放；順序符合習慣（上到下、左到右、先後）。");
+        a3Steps.push("檢查：使用者在腦中能不能立刻預測操作後會發生什麼？");
+      } else if (conKey === "constraint"){
+        a3Steps.push("做法：先列出最常見錯誤，再用設計讓它很難發生（格式限制、步驟鎖定）。");
+        a3Steps.push("檢查：錯誤是不是在發生之前就被阻止，而不是發生後才跳警告？");
+      } else if (conKey === "dark"){
+        a3Steps.push("做法：列出你用到的心理機制（變動獎賞、FOMO、無限捲動）。");
+        a3Steps.push("檢查：你是在幫人更好，還是在把人的注意力當成資源開採？");
+      } else if (conKey === "ucd"){
+        a3Steps.push("做法：先寫出使用者一句話：他是誰、在哪裡用、最怕什麼、最需要什麼。");
+        a3Steps.push("檢查：你的每個功能能不能回到那句話，說明它為何存在？");
+      }
+
+      const a3 = a3Steps.join("\n");
+
+      const prompt =
+`請用「${aud}」聽得懂的方式，扮演「${voi}」的語氣，解釋概念「${con}」。
+要求：
+1) 先給一句話結論（10 秒內懂）
+2) 再給 30 秒講法（含生活例子）
+3) 最後給觀眾可帶走的做法（2 點即可）
+4) 避免堆疊術語；如果需要術語，先用一句話翻譯
+我的例子（可用可不用）：${ex ? ex : "（無）"}\n`;
+
+      return { a1, a2, a3, prompt };
+    }
+
+    function render(){
+      const { a1, a2, a3, prompt } = buildTexts();
+      ui.a1.textContent = a1;
+      ui.a2.textContent = a2;
+      ui.a3.textContent = a3;
+      ui.promptBox.textContent = prompt;
+    }
+
+    async function copyText(text){
+      try{
+        await navigator.clipboard.writeText(text);
+        showToast("已複製");
+      }catch(e){
+        showToast("複製失敗（瀏覽器限制）");
+      }
+    }
+
+    function allText(){
+      return [
+        ui.tagAudience.textContent,
+        ui.tagConcept.textContent,
+        ui.tagVoice.textContent,
+        "",
+        "版本 A｜一句話結論",
+        ui.a1.textContent,
+        "",
+        "版本 B｜30 秒講法",
+        ui.a2.textContent,
+        "",
+        "版本 C｜可帶走的做法",
+        ui.a3.textContent,
+        "",
+        "提示詞草稿",
+        ui.promptBox.textContent
+      ].join("\n");
+    }
+
+    function resetAll(){
+      ui.audience.value = "hs";
+      ui.concept.value = "affordance";
+      ui.voice.value = "teacher";
+      ui.example.value = "";
+      ui.a1.textContent = "尚未生成。";
+      ui.a2.textContent = "尚未生成。";
+      ui.a3.textContent = "尚未生成。";
+      ui.promptBox.textContent = "尚未生成。";
+      ui.tagAudience.textContent = "Audience";
+      ui.tagConcept.textContent = "Concept";
+      ui.tagVoice.textContent = "Voice";
+      showToast("已重置");
+    }
+
+    ui.gen.addEventListener("click", () => { render(); showToast("已生成"); });
+    ui.regen.addEventListener("click", () => { render(); showToast("已更換"); });
+
+    ui.copyA.addEventListener("click", () => copyText(ui.a1.textContent));
+    ui.copyB.addEventListener("click", () => copyText(ui.a2.textContent));
+    ui.copyC.addEventListener("click", () => copyText(ui.a3.textContent));
+    ui.copyPrompt.addEventListener("click", () => copyText(ui.promptBox.textContent));
+    ui.copyAll.addEventListener("click", () => copyText(allText()));
+
+    ui.reset.addEventListener("click", resetAll);
+
+    // Auto-generate once on load for a better first impression
+    render();
+  </script>
+</body>
+</html>
